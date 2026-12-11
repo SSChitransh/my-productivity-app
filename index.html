@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Momentum — an anti-procrastination productivity OS powered by Parkinson's Law, Python analytics and nature sound focus sessions." />
+<meta name="theme-color" content="#080b16" />
+<title>Momentum — Anti-Procrastination OS</title>
+
+<!-- PyScript / Pyodide (Python in the browser) -->
+<link rel="stylesheet" href="https://pyscript.net/releases/2024.11.1/core.css" />
+<script type="module" src="https://pyscript.net/releases/2024.11.1/core.js"></script>
+
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+:root{
+  --bg:#080b16;
+  --panel:rgba(255,255,255,.045);
+  --panel-2:rgba(255,255,255,.028);
+  --brd:rgba(255,255,255,.085);
+  --brd-soft:rgba(255,255,255,.06);
+  --txt:#e9edfa;
+  --muted:#8b95b5;
+  --green:#34d399;
+  --green-d:#10b981;
+  --red:#fb7185;
+  --red-d:#f43f5e;
+  --violet:#a78bfa;
+  --cyan:#22d3ee;
+  --amber:#fbbf24;
+  --radius:18px;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{
+  font-family:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:var(--txt);
+  min-height:100vh;
+  background:
+    radial-gradient(1200px 620px at 8% -12%, rgba(139,92,246,.20), transparent 62%),
+    radial-gradient(1000px 520px at 92% -4%, rgba(34,211,238,.15), transparent 58%),
+    radial-gradient(900px 720px at 50% 112%, rgba(52,211,153,.11), transparent 62%),
+    var(--bg);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+h1,h2,h3,h4{margin:0;font-weight:750;letter-spacing:-.015em}
+button{font-family:inherit}
+::selection{background:rgba(139,92,246,.4)}
+
+/* ============================================================
+   COMMAND BAR
+   ============================================================ */
+.cmdbar{
+  position:sticky;top:0;z-index:60;
+  display:flex;align-items:center;gap:26px;flex-wrap:wrap;
+  padding:13px clamp(14px,3vw,28px);
+  background:rgba(8,11,22,.82);
+  backdrop-filter:blur(20px) saturate(1.4);
+  -webkit-backdrop-filter:blur(20px) saturate(1.4);
+  border-bottom:1px solid var(--brd);
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo{
+  width:38px;height:38px;flex:0 0 38px;border-radius:12px;
+  display:grid;place-items:center;font-size:18px;font-weight:800;color:#04121a;
+  background:linear-gradient(135deg,#34d399,#22d3ee 55%,#a78bfa);
+  box-shadow:0 8px 26px -8px rgba(52,211,153,.85);
+}
+.brand-name{font-size:15px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.brand-sub{font-size:10.5px;color:var(--muted);letter-spacing:.10em;text-transform:uppercase;font-weight:600}
+
+.clock-block{margin-left:auto;text-align:right;min-width:0}
+.clock-time{
+  font-family:var(--mono);
+  font-size:clamp(20px,2.6vw,29px);
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.01em;
+  background:linear-gradient(92deg,#a78bfa,#22d3ee 48%,#34d399);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  line-height:1.05;
+}
+.clock-date{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.02em;margin-top:2px}
+
+.dayleft{min-width:min(260px,100%);flex:1 1 220px;max-width:330px}
+.dayleft-top{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+  margin-bottom:6px;
+}
+#hoursLeft{font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+.dayleft-track{height:7px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;border:1px solid var(--brd-soft)}
+.dayleft-fill{
+  height:100%;width:100%;border-radius:99px;
+  background:linear-gradient(90deg,#22d3ee,#34d399);
+  transition:width .9s linear, background .6s ease;
+  box-shadow:0 0 16px rgba(34,211,238,.55);
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+main{
+  max-width:1280px;margin:0 auto;
+  padding:clamp(14px,2.4vw,28px);
+  display:grid;gap:20px;
+}
+.panel{
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.022));
+  border:1px solid var(--brd);
+  border-radius:var(--radius);
+  padding:clamp(16px,2vw,22px);
+  box-shadow:0 30px 70px -46px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.panel-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.panel-head h2{font-size:15px;letter-spacing:.01em}
+.panel-head h2 span{color:var(--muted);font-weight:600}
+.pill{
+  margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.04em;
+  padding:5px 11px;border-radius:99px;
+  background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);color:var(--amber);
+}
+.pill.ok{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.32);color:var(--green)}
+.pill.bad{background:rgba(251,113,133,.12);border-color:rgba(251,113,133,.32);color:var(--red)}
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+.balance{margin-bottom:18px}
+.balance-bar{
+  position:relative;height:18px;border-radius:99px;overflow:hidden;
+  background:linear-gradient(90deg,rgba(244,63,94,.9),rgba(251,113,133,.55));
+  border:1px solid var(--brd);
+}
+.balance-fill{
+  height:100%;width:0%;border-radius:99px;
+  background:linear-gradient(90deg,#0ea5a4,#10b981 40%,#34d399 72%,#22d3ee);
+  box-shadow:0 0 26px rgba(52,211,153,.6);
+  transition:width .8s cubic-bezier(.2,.85,.2,1);
+}
+.balance-legend{
+  display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  margin-top:9px;font-size:12px;font-weight:600;color:var(--muted);
+}
+.leg b{font-weight:800;font-variant-numeric:tabular-nums}
+.leg.green b{color:var(--green)}
+.leg.red b{color:var(--red)}
+
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.dash-grid{grid-template-columns:1fr}}
+.dash-col h3{
+  font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  margin-bottom:10px;display:flex;align-items:center;gap:7px;
+}
+.dash-col h3::before{content:"";width:7px;height:7px;border-radius:50%}
+.col-green h3{color:var(--green)} .col-green h3::before{background:var(--green);box-shadow:0 0 12px var(--green)}
+.col-red h3{color:var(--red)} .col-red h3::before{background:var(--red);box-shadow:0 0 12px var(--red)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px}
+.tile{
+  background:var(--panel-2);border:1px solid var(--brd-soft);
+  border-radius:14px;padding:12px 13px;position:relative;overflow:hidden;
+  transition:transform .18s ease,border-color .18s ease;
+}
+.tile:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.14)}
+.tile::after{content:"";position:absolute;inset:0 0 auto 0;height:2px;opacity:.85}
+.tile.g::after{background:linear-gradient(90deg,var(--green),transparent)}
+.tile.r::after{background:linear-gradient(90deg,var(--red),transparent)}
+.tile-label{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
+.tile-value{font-size:25px;font-weight:850;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.tile.g .tile-value{color:var(--green)}
+.tile.r .tile-value{color:var(--red)}
+.tile-sub{font-size:11px;color:var(--muted);margin-top:5px;font-weight:600}
+.mini-track{height:5px;border-radius:99px;background:rgba(255,255,255,.09);margin-top:8px;overflow:hidden}
+.mini-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--amber),var(--red));transition:width .7s ease}
+
+.insights{margin-top:16px;display:grid;gap:8px}
+.insight{
+  display:flex;gap:10px;align-items:flex-start;
+  font-size:12.5px;line-height:1.45;color:#c8d0e6;
+  background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.22);
+  border-radius:12px;padding:10px 13px;
+}
+.insight .dot{color:var(--violet);font-weight:900;line-height:1.3}
+
+/* ============================================================
+   TASK FORM
+   ============================================================ */
+.task-form{
+  display:grid;gap:12px;align-items:end;
+  grid-template-columns:repeat(auto-fit,minmax(148px,1fr));
+}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field > span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.field input,.field select{
+  width:100%;height:44px;padding:0 12px;
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--brd);border-radius:11px;
+  color:var(--txt);font-size:13.5px;font-weight:600;font-family:inherit;
+  outline:none;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease;
+}
+.field input::placeholder{color:#5c6788;font-weight:500}
+.field input:focus,.field select:focus{
+  border-color:rgba(139,92,246,.75);
+  background:rgba(139,92,246,.08);
+  box-shadow:0 0 0 3px rgba(139,92,246,.16);
+}
+.field select option{background:#101528;color:var(--txt)}
+@media(min-width:1000px){.field.wide{grid-column:span 2}}
+
+.btn{
+  height:44px;padding:0 18px;border-radius:11px;border:1px solid transparent;
+  font-size:13px;font-weight:750;letter-spacing:.01em;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  transition:transform .14s ease,filter .14s ease,background .14s ease,border-color .14s ease;
+  white-space:nowrap;
+}
+.btn:active{transform:scale(.97)}
+.btn.primary{
+  background:linear-gradient(135deg,#34d399,#22d3ee);
+  color:#04121a;box-shadow:0 12px 28px -14px rgba(52,211,153,.95);
+}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:rgba(255,255,255,.06);border-color:var(--brd);color:var(--txt)}
+.btn.ghost:hover{background:rgba(255,255,255,.11)}
+.btn.danger{background:rgba(251,113,133,.14);border-color:rgba(251,113,133,.35);color:var(--red)}
+.btn.danger:hover{background:rgba(251,113,133,.24)}
+
+.comp-hint{
+  margin-top:12px;font-size:12.5px;color:var(--muted);font-weight:600;
+  padding:10px 14px;border-radius:12px;
+  background:rgba(34,211,238,.07);border:1px dashed rgba(34,211,238,.3);
+}
+.comp-hint b{color:#dbe6ff}
+.comp-hint b.g{color:var(--green)}
+.comp-hint .muted{color:var(--muted);font-weight:600}
+
+/* ============================================================
+   TASK LIST
+   ============================================================ */
+.task-list{display:grid;gap:11px;margin-top:16px}
+.empty{
+  text-align:center;color:var(--muted);font-size:13px;font-weight:600;
+  padding:34px 18px;border:1px dashed var(--brd);border-radius:14px;line-height:1.6;
+}
+.task{
+  display:flex;gap:14px;align-items:center;justify-content:space-between;
+  background:var(--panel-2);border:1px solid var(--brd-soft);
+  border-left:3px solid rgba(255,255,255,.16);
+  border-radius:14px;padding:13px 15px;
+  transition:border-color .18s ease,background .18s ease,transform .18s ease;
+  animation:pop .28s cubic-bezier(.2,.85,.2,1);
+}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.task:hover{background:rgba(255,255,255,.045);border-color:var(--brd)}
+.task.is-overdue{border-left-color:var(--red);background:rgba(251,113,133,.055)}
+.task.is-done{opacity:.55;border-left-color:var(--green-d)}
+.task.is-done .task-title{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.4)}
+.task.is-missed{opacity:.45;border-left-color:#64748b}
+
+.task-body{min-width:0;flex:1}
+.task-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.prio{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+.prio-low{background:#64748b}
+.prio-medium{background:var(--cyan);box-shadow:0 0 10px rgba(34,211,238,.7)}
+.prio-high{background:var(--amber);box-shadow:0 0 10px rgba(251,191,36,.7)}
+.prio-critical{background:var(--red);box-shadow:0 0 10px rgba(251,113,133,.85)}
+.task-title{font-size:14.5px;font-weight:750;letter-spacing:-.01em;overflow-wrap:anywhere}
+.chip{
+  font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  padding:3px 8px;border-radius:99px;border:1px solid transparent;white-space:nowrap;
+}
+.chip-green{background:rgba(52,211,153,.13);border-color:rgba(52,211,153,.3);color:var(--green)}
+.chip-amber{background:rgba(251,191,36,.13);border-color:rgba(251,191,36,.3);color:var(--amber)}
+.chip-red{background:rgba(251,113,133,.14);border-color:rgba(251,113,133,.34);color:var(--red)}
+.chip-grey{background:rgba(255,255,255,.07);border-color:var(--brd);color:var(--muted)}
+
+.task-meta{display:flex;gap:12px;flex-wrap:wrap;margin-top:7px;font-size:11.5px;color:var(--muted);font-weight:650}
+.meta-item .k{color:#5f6b8d;font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:9.5px;margin-right:4px}
+.meta-item.target b{color:var(--green)}
+.meta-item em{font-style:normal;color:var(--green);opacity:.75}
+.meta-item.good{color:var(--cyan)}
+.meta-item.warn{color:var(--amber)}
+.countdown{font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums;color:#9fb0d6}
+.countdown.neg{color:var(--red);font-weight:800}
+
+.task-actions{display:flex;gap:6px;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end}
+.icon-btn{
+  height:34px;min-width:34px;padding:0 10px;border-radius:9px;cursor:pointer;
+  background:rgba(255,255,255,.055);border:1px solid var(--brd-soft);
+  color:#c5cee6;font-size:12px;font-weight:750;
+  display:inline-flex;align-items:center;gap:5px;
+  transition:background .15s ease,color .15s ease,border-color .15s ease,transform .12s ease;
+}
+.icon-btn:active{transform:scale(.94)}
+.icon-btn:hover{background:rgba(255,255,255,.12);color:#fff}
+.icon-btn.go:hover{background:rgba(52,211,153,.18);color:var(--green);border-color:rgba(52,211,153,.4)}
+.icon-btn.stop:hover{background:rgba(251,191,36,.16);color:var(--amber);border-color:rgba(251,191,36,.4)}
+.icon-btn.kill:hover{background:rgba(251,113,133,.18);color:var(--red);border-color:rgba(251,113,133,.4)}
+
+@media(max-width:640px){
+  .task{flex-direction:column;align-items:stretch}
+  .task-actions{justify-content:flex-start}
+}
+
+/* ============================================================
+   FOCUS MODAL
+   ============================================================ */
+.modal{
+  position:fixed;inset:0;z-index:200;
+  display:grid;place-items:center;padding:18px;
+  background:rgba(4,6,14,.82);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  animation:fade .22s ease;
+}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal-card{
+  position:relative;width:min(440px,100%);
+  background:linear-gradient(180deg,rgba(24,30,52,.98),rgba(12,16,30,.99));
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:26px;padding:26px 22px 22px;
+  box-shadow:0 50px 110px -40px rgba(0,0,0,1), inset 0 1px 0 rgba(255,255,255,.09);
+  text-align:center;
+  animation:rise .3s cubic-bezier(.2,.85,.2,1);
+}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.modal-close{
+  position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;
+  background:rgba(255,255,255,.07);border:1px solid var(--brd);color:var(--muted);
+  cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;
+  transition:background .15s ease,color .15s ease;
+}
+.modal-close:hover{background:rgba(255,255,255,.16);color:#fff}
+.focus-title{font-size:17px;font-weight:800;padding:0 34px;overflow-wrap:anywhere}
+.focus-sub{font-size:11.5px;color:var(--muted);font-weight:650;margin-top:5px;letter-spacing:.02em}
+
+.ring-wrap{position:relative;width:224px;height:224px;margin:16px auto 4px}
+.ring{width:100%;height:100%;display:block}
+.ring-bg{fill:none;stroke:rgba(255,255,255,.075);stroke-width:11}
+.ring-fg{
+  fill:none;stroke:url(#ringGrad);stroke-width:11;stroke-linecap:round;
+  transform:rotate(-90deg);transform-origin:50% 50%;
+  transition:stroke-dashoffset .45s linear;
+  filter:drop-shadow(0 0 9px rgba(52,211,153,.55));
+}
+.ring-center{position:absolute;inset:0;display:grid;place-content:center;gap:3px}
+.timer{
+  font-family:var(--mono);font-size:42px;font-weight:850;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;
+  background:linear-gradient(92deg,#34d399,#22d3ee);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.timer-label{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:800}
+
+.sound-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:14px 0 10px}
+.sound-btn{
+  padding:9px 4px;border-radius:11px;cursor:pointer;
+  background:rgba(255,255,255,.05);border:1px solid var(--brd-soft);
+  color:#b9c3dd;font-size:11.5px;font-weight:700;
+  transition:all .15s ease;
+}
+.sound-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+.sound-btn.active{
+  background:linear-gradient(135deg,rgba(52,211,153,.24),rgba(34,211,238,.2));
+  border-color:rgba(52,211,153,.55);color:var(--green);
+  box-shadow:0 0 18px -6px rgba(52,211,153,.85);
+}
+.vol-row{display:flex;align-items:center;gap:10px;padding:0 4px;margin-bottom:16px}
+.vol-row span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800;white-space:nowrap}
+.vol-row input[type=range]{
+  flex:1;height:4px;-webkit-appearance:none;appearance:none;
+  background:rgba(255,255,255,.14);border-radius:99px;outline:none;cursor:pointer;
+}
+.vol-row input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+  background:linear-gradient(135deg,#34d399,#22d3ee);cursor:pointer;
+  box-shadow:0 0 12px rgba(52,211,153,.85);
+}
+.vol-row input[type=range]::-moz-range-thumb{
+  width:14px;height:14px;border:none;border-radius:50%;
+  background:linear-gradient(135deg,#34d399,#22d3ee);cursor:pointer;
+}
+.focus-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.focus-actions .btn{height:46px;width:100%}
+.focus-actions .btn.primary{grid-column:span 2}
+
+/* mini floating timer */
+.mini-focus{
+  position:fixed;right:18px;bottom:18px;z-index:150;
+  display:flex;align-items:center;gap:10px;cursor:pointer;
+  padding:11px 16px;border-radius:99px;
+  background:linear-gradient(135deg,rgba(52,211,153,.22),rgba(34,211,238,.18));
+  border:1px solid rgba(52,211,153,.5);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:0 18px 44px -18px rgba(52,211,153,.9);
+  font-family:var(--mono);font-size:15px;font-weight:800;color:#d8fff2;
+  animation:rise .3s cubic-bezier(.2,.85,.2,1);
+  transition:transform .15s ease;
+}
+.mini-focus:hover{transform:translateY(-2px)}
+.mini-focus .pulse{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(52,211,153,.7)}50%{opacity:.55;box-shadow:0 0 0 7px rgba(52,211,153,0)}}
+.mini-focus .lbl{font-family:inherit;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:#8ef0c8;font-weight:800}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+  z-index:300;padding:12px 20px;border-radius:99px;
+  background:rgba(20,26,44,.97);border:1px solid rgba(52,211,153,.42);
+  color:#d8fff2;font-size:13px;font-weight:700;
+  box-shadow:0 24px 60px -22px rgba(0,0,0,.95);
+  opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* footer */
+footer{
+  max-width:1280px;margin:0 auto;padding:4px 24px 42px;
+  display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+  font-size:11.5px;color:#5d6788;font-weight:650;
+}
+footer button{
+  background:none;border:none;color:#5d6788;font-size:11.5px;font-weight:700;
+  cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:4px;
+}
+footer button:hover{color:var(--red)}
+
+/* pyscript boot placeholder */
+#pyBoot{
+  position:fixed;inset:0;z-index:500;display:grid;place-items:center;
+  background:#080b16;transition:opacity .5s ease;
+}
+#pyBoot.gone{opacity:0;pointer-events:none}
+.boot-inner{text-align:center}
+.boot-ring{
+  width:52px;height:52px;margin:0 auto 16px;border-radius:50%;
+  border:3px solid rgba(255,255,255,.1);border-top-color:var(--green);
+  animation:spin .9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.boot-title{font-size:14px;font-weight:800;letter-spacing:-.01em}
+.boot-sub{font-size:11.5px;color:var(--muted);margin-top:6px;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ================= BOOT SCREEN ================= -->
+<div id="pyBoot">
+  <div class="boot-inner">
+    <div class="boot-ring"></div>
+    <div class="boot-title">Booting Python engine…</div>
+    <div class="boot-sub">Pyodide is warming up · this happens once</div>
+  </div>
+</div>
+
+<!-- ================= COMMAND BAR ================= -->
+<header class="cmdbar">
+  <div class="brand">
+    <div class="logo">◈</div>
+    <div>
+      <div class="brand-name">Momentum</div>
+      <div class="brand-sub">Anti-Procrastination OS</div>
+    </div>
+  </div>
+
+  <div class="clock-block">
+    <div class="clock-time" id="clockTime">--:--:-- --</div>
+    <div class="clock-date" id="clockDate">Loading…</div>
+  </div>
+
+  <div class="dayleft">
+    <div class="dayleft-top">
+      <span>Hours left today</span>
+      <span id="hoursLeft">--h --m --s</span>
+    </div>
+    <div class="dayleft-track"><div class="dayleft-fill" id="dayFill"></div></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section class="panel" id="dashPanel">
+    <div class="panel-head">
+      <h2>Progress <span>vs.</span> Procrastination</h2>
+      <span class="pill" id="pyStatus">Python engine · booting</span>
+    </div>
+
+    <div class="balance">
+      <div class="balance-bar"><div class="balance-fill" id="balanceFill"></div></div>
+      <div class="balance-legend">
+        <span class="leg green">🟢 Focused Zone — <b id="zoneName">—</b></span>
+        <span class="leg red">🔴 Procrastination Index — <b id="piVal">—</b></span>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <div class="dash-col col-green">
+        <h3>Progress Metrics</h3>
+        <div class="tiles" id="progressTiles"></div>
+      </div>
+      <div class="dash-col col-red">
+        <h3>Procrastination Metrics</h3>
+        <div class="tiles" id="procrastinationTiles"></div>
+      </div>
+    </div>
+
+    <div class="insights" id="insights"></div>
+  </section>
+
+  <!-- ================= TASK MANAGER ================= -->
+  <section class="panel" id="taskPanel">
+    <div class="panel-head">
+      <h2>Task Manager <span>&amp; Parkinson's Law Engine</span></h2>
+    </div>
+
+    <form class="task-form" id="taskForm" autocomplete="off">
+      <label class="field wide">
+        <span>Task title</span>
+        <input id="taskTitle" type="text" maxlength="120" placeholder="e.g. Draft the Q3 report intro" required />
+      </label>
+      <label class="field">
+        <span>Strict minutes</span>
+        <input id="taskMinutes" type="number" min="1" max="600" step="1" value="45" required />
+      </label>
+      <label class="field">
+        <span>Deadline date</span>
+        <input id="taskDate" type="date" required />
+      </label>
+      <label class="field">
+        <span>Deadline time</span>
+        <input id="taskTime" type="time" required />
+      </label>
+      <label class="field">
+        <span>Priority</span>
+        <select id="taskPriority">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+          <option value="critical">Critical</option>
+        </select>
+      </label>
+      <button class="btn primary" type="submit">+ Add Task</button>
+    </form>
+
+    <div class="comp-hint" id="compHint">Parkinson's Law: your strict window will be compressed automatically.</div>
+
+    <div class="task-list" id="taskList"></div>
+  </section>
+
+</main>
+
+<footer>
+  <span>Momentum · Python analytics in-browser via Pyodide · Data stays in your browser (localStorage)</span>
+  <button id="resetBtn" type="button">Reset all data</button>
+</footer>
+
+<!-- ================= FOCUS MODAL ================= -->
+<div class="modal" id="focusModal" hidden>
+  <div class="modal-card">
+    <button class="modal-close" id="focusClose" type="button" aria-label="Close">✕</button>
+    <div class="focus-title" id="focusTitle">—</div>
+    <div class="focus-sub" id="focusSub">—</div>
+
+    <div class="ring-wrap">
+      <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#34d399" />
+            <stop offset="100%" stop-color="#22d3ee" />
+          </linearGradient>
+        </defs>
+        <circle class="ring-bg" cx="100" cy="100" r="88" />
+        <circle class="ring-fg" id="ringFg" cx="100" cy="100" r="88" />
+      </svg>
+      <div class="ring-center">
+        <div class="timer" id="focusTimer">00:00</div>
+        <div class="timer-label" id="focusPhase">Focus</div>
+      </div>
+    </div>
+
+    <div class="sound-row" id="soundRow">
+      <button class="sound-btn" data-sound="rain" type="button">🌧 Rain</button>
+      <button class="sound-btn" data-sound="ocean" type="button">🌊 Ocean</button>
+      <button class="sound-btn" data-sound="forest" type="button">🌲 Forest</button>
+      <button class="sound-btn" data-sound="off" type="button">🔇 Off</button>
+    </div>
+
+    <div class="vol-row">
+      <span>Volume</span>
+      <input id="volSlider" type="range" min="0" max="100" value="35" />
+    </div>
+
+    <div class="focus-actions">
+      <button class="btn ghost" id="focusPause" type="button">Pause</button>
+      <button class="btn danger" id="focusStop" type="button">Stop</button>
+      <button class="btn primary" id="focusDone" type="button">✓ Complete Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MINI TIMER ================= -->
+<div class="mini-focus" id="miniFocus" hidden>
+  <span class="pulse"></span>
+  <span class="lbl">Focus</span>
+  <span id="miniTime">00:00</span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ============================================================
+     JAVASCRIPT — browser-native bridge only
+     (clock, Web Audio nature synth, localStorage, DOM rendering)
+     ============================================================ -->
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- tiny helpers ---------- */
+  const $  = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const pad = n => String(n).padStart(2, '0');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uid = () => (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  /* ============================================================
+     1. STATE + PERSISTENCE (localStorage)
+     ============================================================ */
+  const STORE_KEY = 'momentum.v1';
+
+  function defaults() {
+    return {
+      tasks: [],
+      sessions: [],
+      settings: { compression: 0.78, sound: 'rain', volume: 0.35 },
+      session: null
+    };
+  }
+
+  let state = (() => {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return defaults();
+      const parsed = JSON.parse(raw);
+      return Object.assign(defaults(), parsed);
+    } catch (e) { return defaults(); }
+  })();
+
+  // A restored focus session is never resumed automatically.
+  state.session = null;
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* quota */ }
+  }
+
+  /* ============================================================
+     2. PYTHON BRIDGE
+     ============================================================ */
+  window.pyBridge = { ready: false };
+  let pyReady = false;
+
+  window.__pyReady = function () {
+    pyReady = true;
+    window.pyBridge.ready = true;
+    const pill = $('#pyStatus');
+    pill.textContent = 'Python engine · online';
+    pill.classList.remove('bad');
+    pill.classList.add('ok');
+    $('#pyBoot').classList.add('gone');
+    setTimeout(() => { const b = $('#pyBoot'); if (b) b.remove(); }, 600);
+    render();
+  };
+
+  // Fallback if the CDN is unreachable
+  setTimeout(() => {
+    if (pyReady) return;
+    const pill = $('#pyStatus');
+    pill.textContent = 'Python engine · fallback mode';
+    pill.classList.remove('ok');
+    pill.classList.add('bad');
+    $('#pyBoot').classList.add('gone');
+    setTimeout(() => { const b = $('#pyBoot'); if (b) b.remove(); }, 600);
+    render();
+  }, 22000);
+
+  /* ============================================================
+     3. CLOCK + DAY COUNTDOWN
+     ============================================================ */
+  const DAY_NAMES   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  function updateClock(now) {
+    const d = new Date(now);
+
+    let h = d.getHours();
+    const ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    $('#clockTime').textContent =
+      `${pad(h)}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${ap}`;
+
+    $('#clockDate').textContent =
+      `${DAY_NAMES[d.getDay()]}, ${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+
+    // Midnight boundary
+    const dayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+    const leftMs = Math.max(0, dayEnd - now);
+
+    const hLeft = Math.floor(leftMs / 3600000);
+    const mLeft = Math.floor((leftMs % 3600000) / 60000);
+    const sLeft = Math.floor((leftMs % 60000) / 1000);
+    $('#hoursLeft').textContent = `${hLeft}h ${pad(mLeft)}m ${pad(sLeft)}s`;
+
+    const pct = (leftMs / 86400000) * 100;
+    const fill = $('#dayFill');
+    fill.style.width = pct.toFixed(2) + '%';
+    fill.style.background = pct < 15
+      ? 'linear-gradient(90deg,#f43f5e,#fb7185)'
+      : (pct < 35
+          ? 'linear-gradient(90deg,#fbbf24,#22d3ee)'
+          : 'linear-gradient(90deg,#22d3ee,#34d399)');
+  }
+
+  function fmtRemaining(ms) {
+    if (ms <= 0) return 'past deadline';
+    const s = Math.floor(ms / 1000);
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (d > 0) return `${d}d ${h}h left`;
+    if (h > 0) return `${h}h ${pad(m)}m left`;
+    return `${m}m ${pad(sec)}s left`;
+  }
+
+  function updateCountdowns(now) {
+    $$('[data-dl]').forEach(el => {
+      const dl = Number(el.dataset.dl) || 0;
+      el.textContent = fmtRemaining(dl - now);
+      el.classList.toggle('neg', dl < now);
+    });
+  }
+
+  /* ============================================================
+     4. WEB AUDIO — procedural nature sound synthesizer
+     ============================================================ */
+  const Sound = (() => {
+    let ctx = null, master = null, live = null, vol = state.settings.volume ?? 0.35;
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = vol;
+        master.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+
+    function makeBuffer(kind, seconds) {
+      const len = Math.floor(ctx.sampleRate * (seconds || 4));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+
+      if (kind === 'white') {
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      } else if (kind === 'pink') {
+        let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886*b0 + w*0.0555179;
+          b1 = 0.99332*b1 + w*0.0750759;
+          b2 = 0.96900*b2 + w*0.1538520;
+          b3 = 0.86650*b3 + w*0.3104856;
+          b4 = 0.55000*b4 + w*0.5329522;
+          b5 = -0.7616*b5 - w*0.0168980;
+          d[i] = (b0+b1+b2+b3+b4+b5+b6 + w*0.5362) * 0.11;
+          b6 = w * 0.115926;
+        }
+      } else { // brown
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          last = (last + 0.02 * w) / 1.02;
+          d[i] = last * 3.5;
+        }
+      }
+      return buf;
+    }
+
+    function loopSource(kind) {
+      const s = ctx.createBufferSource();
+      s.buffer = makeBuffer(kind);
+      s.loop = true;
+      s.start();
+      return s;
+    }
+
+    function chirp(dest) {
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      const f0 = 1800 + Math.random() * 900;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.6, t + 0.09);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.1, t + 0.19);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.085, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 0.26);
+    }
+
+    function play(kind) {
+      if (!ensure()) return;
+      stop();
+      if (kind === 'off') return;
+
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, ctx.currentTime);
+      out.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 1.1);
+      out.connect(master);
+
+      const nodes = [];
+      let timer = null;
+
+      if (kind === 'rain') {
+        const s1 = loopSource('white');
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1000;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';  lp.frequency.value = 7200;
+        const g1 = ctx.createGain(); g1.gain.value = 0.42;
+        s1.connect(hp); hp.connect(lp); lp.connect(g1); g1.connect(out);
+
+        const s2 = loopSource('brown');
+        const lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 320;
+        const g2 = ctx.createGain(); g2.gain.value = 0.55;
+        s2.connect(lp2); lp2.connect(g2); g2.connect(out);
+
+        nodes.push(s1, s2);
+
+      } else if (kind === 'ocean') {
+        const s1 = loopSource('brown');
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 620;
+        const g1 = ctx.createGain(); g1.gain.value = 0.5;
+
+        const lfoA = ctx.createOscillator(); lfoA.frequency.value = 0.075;
+        const lfoAG = ctx.createGain(); lfoAG.gain.value = 0.34;
+        lfoA.connect(lfoAG); lfoAG.connect(g1.gain);
+
+        const lfoB = ctx.createOscillator(); lfoB.frequency.value = 0.05;
+        const lfoBG = ctx.createGain(); lfoBG.gain.value = 280;
+        lfoB.connect(lfoBG); lfoBG.connect(lp.frequency);
+
+        s1.connect(lp); lp.connect(g1); g1.connect(out);
+        lfoA.start(); lfoB.start();
+        nodes.push(s1, lfoA, lfoB);
+
+      } else if (kind === 'forest') {
+        const s1 = loopSource('pink');
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6;
+        const g1 = ctx.createGain(); g1.gain.value = 0.42;
+        s1.connect(bp); bp.connect(g1); g1.connect(out);
+
+        const s2 = loopSource('brown');
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+        const g2 = ctx.createGain(); g2.gain.value = 0.32;
+        s2.connect(lp); lp.connect(g2); g2.connect(out);
+
+        nodes.push(s1, s2);
+        timer = setInterval(() => { if (Math.random() < 0.62) chirp(out); }, 2600);
+      }
+
+      live = { out, nodes, timer };
+    }
+
+    function stop() {
+      if (!live || !ctx) return;
+      const cur = live;
+      live = null;
+      if (cur.timer) clearInterval(cur.timer);
+      try {
+        cur.out.gain.cancelScheduledValues(ctx.currentTime);
+        cur.out.gain.setValueAtTime(Math.max(0.0001, cur.out.gain.value), ctx.currentTime);
+        cur.out.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+      } catch (e) { /* noop */ }
+      setTimeout(() => {
+        cur.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+        try { cur.out.disconnect(); } catch (e) {}
+      }, 520);
+    }
+
+    function chime() {
+      if (!ensure()) return;
+      const t = ctx.currentTime;
+      [880, 1174.66, 1567.98].forEach((f, i) => {
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+        const g = ctx.createGain();
+        const st = t + i * 0.13;
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.exponentialRampToValueAtTime(0.16, st + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + 0.95);
+        o.connect(g); g.connect(master);
+        o.start(st); o.stop(st + 1.0);
+      });
+    }
+
+    function setVolume(v) {
+      vol = Math.max(0, Math.min(1, v));
+      if (master) master.gain.value = vol;
+    }
+
+    return { play, stop, chime, setVolume };
+  })();
+
+  /* ============================================================
+     5. ANALYSIS PIPELINE (Python-first, JS fallback)
+     ============================================================ */
+  function dayKey(ms) {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function buildPayload() {
+    const now = Date.now();
+    const d = new Date(now);
+    const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
+    const dayEnd = dayStart + 86400000;
+
+    const recentDays = [];
+    const index = {};
+    for (let i = 29; i >= 0; i--) {
+      const row = { key: dayKey(dayStart - i * 86400000), completed: 0, focusedMin: 0 };
+      recentDays.push(row);
+      index[row.key] = row;
+    }
+
+    state.tasks.forEach(t => {
+      if (t.status === 'done' && t.completedAt) {
+        const k = dayKey(t.completedAt);
+        if (index[k]) index[k].completed += 1;
+      }
+    });
+    state.sessions.forEach(s => {
+      const k = dayKey(s.at);
+      if (index[k]) index[k].focusedMin += s.minutes;
+    });
+
+    return {
+      now,
+      dayStart,
+      dayEnd,
+      compression: state.settings.compression || 0.78,
+      tasks: state.tasks,
+      sessions: state.sessions.slice(-800),
+      recentDays
+    };
+  }
+
+  function fallbackAnalyze(p) {
+    const now = p.now;
+    let onTime = 0, done = 0, missed = 0, overdue = 0, active = 0, snoozed = 0;
+    let focusedToday = 0;
+    const byTask = {};
+
+    p.sessions.forEach(s => {
+      byTask[s.taskId] = (byTask[s.taskId] || 0) + s.minutes;
+      if (s.at >= p.dayStart && s.at < p.dayEnd) focusedToday += s.minutes;
+    });
+
+    const tasks = p.tasks.map(t => {
+      const hoursLeft = (t.deadline - now) / 3600000;
+      const target = Math.max(5, Math.round(t.minutes * 0.78));
+      if (t.status === 'done') { done++; onTime++; }
+      else if (t.status === 'missed') { missed++; }
+      else { active++; if (t.deadline < now) overdue++; }
+      snoozed += (t.snoozedMinutes || 0);
+
+      let label = 'On track';
+      if (t.status === 'done') label = 'Completed';
+      else if (t.status === 'missed') label = 'Missed';
+      else if (t.deadline < now) label = 'Overdue';
+      else if (hoursLeft * 60 < t.minutes) label = 'At risk';
+      else if (hoursLeft < 6) label = 'Due soon';
+
+      return {
+        id: t.id, title: t.title, minutes: t.minutes, target,
+        savedPotential: t.minutes - target, deadline: t.deadline,
+        priority: t.priority, status: t.status,
+        focusedMin: Math.round((byTask[t.id] || 0) * 10) / 10,
+        snoozedMin: t.snoozedMinutes || 0,
+        hoursLeft, score: 0, label
+      };
+    });
+
+    tasks.sort((a, b) => {
+      const ga = a.status === 'active' ? 0 : 1;
+      const gb = b.status === 'active' ? 0 : 1;
+      return ga - gb || a.deadline - b.deadline;
+    });
+
+    return {
+      metrics: {
+        onTime, late: 0, done, missed, overdue, active, total: tasks.length,
+        focusedToday, savedHours: 0, streak: 0, snoozed,
+        index: 0, progress: 100, zone: 'Calculating…', zoneKey: 'amber',
+        hoursLeftToday: Math.max(0, (p.dayEnd - now) / 3600000)
+      },
+      tasks,
+      insights: ['Python engine is still warming up — full analytics will appear in a moment.']
+    };
+  }
+
+  let lastResult = null;
+
+  function analyze() {
+    const payload = buildPayload();
+    if (pyReady && window.pyBridge.analyze) {
+      try {
+        const raw = window.pyBridge.analyze(JSON.stringify(payload));
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.metrics) return parsed;
+      } catch (e) {
+        console.warn('[Momentum] Python analyze failed, using fallback', e);
+      }
+    }
+    return fallbackAnalyze(payload);
+  }
+
+  /* ============================================================
+     6. RENDERING
+     ============================================================ */
+  function render() {
+    const res = analyze();
+    lastResult = res;
+    renderDashboard(res);
+    renderTasks(res);
+    updateCountdowns(Date.now());
+    syncFocusUI();
+  }
+
+  function renderDashboard(res) {
+    const m = res.metrics;
+
+    $('#zoneName').textContent = m.zone;
+    $('#piVal').textContent = Math.round(m.index) + '%';
+    $('#balanceFill').style.width = Math.max(0, Math.min(100, m.progress)).toFixed(1) + '%';
+
+    $('#progressTiles').innerHTML = `
+      <div class="tile g">
+        <div class="tile-label">On‑time completions</div>
+        <div class="tile-value">${m.onTime}</div>
+        <div class="tile-sub">${m.done} completed · ${m.late} late</div>
+      </div>
+      <div class="tile g">
+        <div class="tile-label">Focused minutes</div>
+        <div class="tile-value">${Math.round(m.focusedToday)}</div>
+        <div class="tile-sub">${(m.focusedToday / 60).toFixed(1)} h today</div>
+      </div>
+      <div class="tile g">
+        <div class="tile-label">Parkinson hours saved</div>
+        <div class="tile-value">${m.savedHours.toFixed(1)}<span style="font-size:14px">h</span></div>
+        <div class="tile-sub">time compression</div>
+      </div>
+      <div class="tile g">
+        <div class="tile-label">Daily streak</div>
+        <div class="tile-value">${m.streak}</div>
+        <div class="tile-sub">${m.streak === 1 ? 'day' : 'days'} of momentum</div>
+      </div>
+    `;
+
+    $('#procrastinationTiles').innerHTML = `
+      <div class="tile r">
+        <div class="tile-label">Missed deadlines</div>
+        <div class="tile-value">${m.missed}</div>
+        <div class="tile-sub">abandoned tasks</div>
+      </div>
+      <div class="tile r">
+        <div class="tile-label">Overdue right now</div>
+        <div class="tile-value">${m.overdue}</div>
+        <div class="tile-sub">past their deadline</div>
+      </div>
+      <div class="tile r">
+        <div class="tile-label">Snoozed minutes</div>
+        <div class="tile-value">${Math.round(m.snoozed)}</div>
+        <div class="tile-sub">delayed total</div>
+      </div>
+      <div class="tile r">
+        <div class="tile-label">Procrastination index</div>
+        <div class="tile-value">${Math.round(m.index)}<span style="font-size:14px">%</span></div>
+        <div class="mini-track"><div class="mini-fill" style="width:${Math.max(0, Math.min(100, m.index))}%"></div></div>
+      </div>
+    `;
+
+    const insights = res.insights || [];
+    $('#insights').innerHTML = insights
+      .map(txt => `<div class="insight"><span class="dot">▸</span><span>${esc(txt)}</span></div>`)
+      .join('');
+  }
+
+  function chipClass(label) {
+    if (label === 'Completed') return 'green';
+    if (label === 'Missed') return 'grey';
+    if (label === 'Overdue') return 'red';
+    if (label === 'At risk') return 'red';
+    if (label === 'Due soon') return 'amber';
+    return 'green';
+  }
+
+  function deadlineText(ms) {
+    const d = new Date(ms);
+    return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function renderTasks(res) {
+    const host = $('#taskList');
+    const tasks = res.tasks || [];
+
+    if (!tasks.length) {
+      host.innerHTML = `<div class="empty">
+        No tasks yet. Add your first commitment above —<br>
+        Parkinson's Law will automatically shrink the time window.
+      </div>`;
+      return;
+    }
+
+    host.innerHTML = tasks.map(t => {
+      const isDone = t.status === 'done';
+      const isMissed = t.status === 'missed';
+      const cls = isDone ? 'is-done' : isMissed ? 'is-missed' : (t.label === 'Overdue' ? 'is-overdue' : '');
+      const showCountdown = !isDone && !isMissed;
+
+      const actions = isDone || isMissed
+        ? `<button class="icon-btn" data-act="undo" title="Reopen task">↺ Reopen</button>
+           <button class="icon-btn kill" data-act="del" title="Delete task">🗑</button>`
+        : `<button class="icon-btn go" data-act="focus" title="Start compressed focus session">▶ Focus</button>
+           <button class="icon-btn stop" data-act="snooze" title="Snooze 10 minutes">⏰ +10m</button>
+           <button class="icon-btn go" data-act="done" title="Mark complete">✓</button>
+           <button class="icon-btn kill" data-act="miss" title="Give up / mark missed">✕</button>`;
+
+      return `
+      <article class="task ${cls}" data-id="${esc(t.id)}">
+        <div class="task-body">
+          <div class="task-top">
+            <span class="prio prio-${esc(t.priority)}"></span>
+            <h4 class="task-title">${esc(t.title)}</h4>
+            <span class="chip chip-${chipClass(t.label)}">${esc(t.label)}</span>
+          </div>
+          <div class="task-meta">
+            <span class="meta-item"><span class="k">Strict</span>${Math.round(t.minutes)}m</span>
+            <span class="meta-item target"><span class="k">Parkinson</span><b>${Math.round(t.target)}m</b> <em>−${Math.round(t.savedPotential)}m</em></span>
+            <span class="meta-item"><span class="k">Due</span>${esc(deadlineText(t.deadline))}</span>
+            ${showCountdown ? `<span class="meta-item countdown" data-dl="${t.deadline}">${fmtRemaining(t.deadline - Date.now())}</span>` : ''}
+            ${t.focusedMin > 0 ? `<span class="meta-item good">⚡ ${t.focusedMin}m focused</span>` : ''}
+            ${t.snoozedMin > 0 ? `<span class="meta-item warn">😴 ${Math.round(t.snoozedMin)}m snoozed</span>` : ''}
+          </div>
+        </div>
+        <div class="task-actions">${actions}</div>
+      </article>`;
+    }).join('');
+  }
+
+  /* ============================================================
+     7. TASK CRUD
+     ============================================================ */
+  function commit() { save(); render(); }
+
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function setFormDefaults() {
+    const d = new Date(Date.now() + 2 * 3600 * 1000);
+    $('#taskDate').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    $('#taskTime').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function previewCompression() {
+    const minutes = parseInt($('#taskMinutes').value, 10) || 25;
+    const dateStr = $('#taskDate').value;
+    const timeStr = $('#taskTime').value;
+    const now = Date.now();
+
+    let deadline = 0;
+    if (dateStr && timeStr) {
+      const parsed = new Date(`${dateStr}T${timeStr}`).getTime();
+      if (!isNaN(parsed)) deadline = parsed;
+    }
+
+    let target, saved, factor;
+
+    if (pyReady && deadline && window.pyBridge.preview) {
+      try {
+        const r = JSON.parse(window.pyBridge.preview(JSON.stringify({ minutes, deadline, now })));
+        target = r.target; saved = r.saved; factor = r.factor;
+      } catch (e) { /* fall through */ }
+    }
+    if (target === undefined) {
+      target = Math.max(5, Math.round(minutes * 0.78));
+      saved = Math.max(0, minutes - target);
+      factor = 0.78;
+    }
+
+    const over = deadline && deadline < now;
+    $('#compHint').innerHTML = over
+      ? `⚠️ This deadline is already in the past — the engine will compress hard so you can recover fast.`
+      : `Parkinson's Law: <b>${minutes}m</b> → <b class="g">${target}m</b> target window
+         <span class="muted">(saves ${saved}m · factor ${factor})</span>`;
+  }
+
+  $('#taskForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const title = $('#taskTitle').value.trim();
+    if (!title) return;
+
+    const minutes = Math.max(1, parseInt($('#taskMinutes').value, 10) || 25);
+    const dateStr = $('#taskDate').value;
+    const timeStr = $('#taskTime').value || '23:59';
+    const deadline = new Date(`${dateStr}T${timeStr}`).getTime();
+
+    if (isNaN(deadline)) { toast('Please pick a valid deadline.'); return; }
+
+    state.tasks.push({
+      id: uid(),
+      title,
+      minutes,
+      deadline,
+      priority: $('#taskPriority').value,
+      status: 'active',
+      createdAt: Date.now(),
+      completedAt: null,
+      snoozedMinutes: 0
+    });
+
+    $('#taskTitle').value = '';
+    previewCompression();
+    commit();
+    toast('Task added — time window compressed.');
+  });
+
+  ['#taskMinutes', '#taskDate', '#taskTime'].forEach(sel => {
+    $(sel).addEventListener('input', previewCompression);
+    $(sel).addEventListener('change', previewCompression);
+  });
+
+  /* ---------- task list actions (delegated) ---------- */
+  $('#taskList').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const card = btn.closest('.task');
+    if (!card) return;
+
+    const id = card.dataset.id;
+    const act = btn.dataset.act;
+    const task = state.tasks.find(t => t.id === id);
+    if (!task) return;
+
+    if (act === 'focus') {
+      startFocus(task);
+    } else if (act === 'snooze') {
+      task.snoozedMinutes = (task.snoozedMinutes || 0) + 10;
+      commit();
+      toast('Snoozed +10m — logged against your procrastination index.');
+    } else if (act === 'done') {
+      finishSession(false, { silent: true });
+      task.status = 'done';
+      task.completedAt = Date.now();
+      commit();
+      toast('Nice — one less thing in the world.');
+    } else if (act === 'miss') {
+      task.status = 'missed';
+      task.completedAt = null;
+      commit();
+    } else if (act === 'undo') {
+      task.status = 'active';
+      task.completedAt = null;
+      commit();
+    } else if (act === 'del') {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      state.sessions = state.sessions.filter(s => s.taskId !== id);
+      commit();
+    }
+  });
+
+  /* ============================================================
+     8. FOCUS SESSION ENGINE
+     ============================================================ */
+  function startFocus(task) {
+    const res = lastResult || analyze();
+    const computed = (res.tasks || []).find(t => t.id === task.id);
+    const targetMin = computed ? Math.round(computed.target) : Math.max(5, Math.round(task.minutes * 0.78));
+
+    const now = Date.now();
+    state.session = {
+      taskId: task.id,
+      targetMin,
+      totalMs: targetMin * 60000,
+      endsAt: now + targetMin * 60000,
+      remainingMs: targetMin * 60000,
+      paused: false,
+      startedAt: now
+    };
+
+    save();
+    openFocus();
+    Sound.play(state.settings.sound || 'rain');
+    markSoundButtons();
+  }
+
+  function openFocus() {
+    const s = state.session;
+    if (!s) return;
+    const task = state.tasks.find(t => t.id === s.taskId);
+    if (!task) { state.session = null; save(); return; }
+
+    $('#focusTitle').textContent = task.title;
+    $('#focusSub').textContent = `Parkinson target · ${s.targetMin} min · strict window ${task.minutes} min`;
+    $('#focusModal').hidden = false;
+    $('#miniFocus').hidden = true;
+    $('#focusPause').textContent = s.paused ? 'Resume' : 'Pause';
+    $('#focusPhase').textContent = s.paused ? 'Paused' : 'Focus';
+    paintTimer();
+  }
+
+  function closeFocus() {
+    $('#focusModal').hidden = true;
+    syncFocusUI();
+  }
+
+  function paintTimer() {
+    const s = state.session;
+    if (!s) return;
+
+    const remaining = s.paused
+      ? s.remainingMs
+      : Math.max(0, s.endsAt - Date.now());
+
+    const total = s.totalMs || (s.targetMin * 60000);
+    const m = Math.floor(remaining / 60000);
+    const sec = Math.floor((remaining % 60000) / 1000);
+    const text = m >= 60
+      ? `${Math.floor(m / 60)}:${pad(m % 60)}:${pad(sec)}`
+      : `${pad(m)}:${pad(sec)}`;
+
+    const C = 2 * Math.PI * 88;
+    const ring = $('#ringFg');
+    ring.style.strokeDasharray = C.toFixed(2);
+    ring.style.strokeDashoffset = (C * (remaining / total)).toFixed(2);
+
+    $('#focusTimer').textContent = text;
+    $('#miniTime').textContent = text;
+    document.title = `${text} · Momentum`;
+  }
+
+  function syncFocusUI() {
+    const s = state.session;
+    const mini = $('#miniFocus');
+    if (!s) {
+      mini.hidden = true;
+      document.title = 'Momentum — Anti-Procrastination OS';
+      if (!$('#focusModal').hidden) $('#focusModal').hidden = true;
+      return;
+    }
+    if ($('#focusModal').hidden) {
+      mini.hidden = false;
+      paintTimer();
+    } else {
+      mini.hidden = true;
+    }
+  }
+
+  function finishSession(natural, opts) {
+    const s = state.session;
+    if (!s) return;
+    const options = opts || {};
+
+    const total = s.totalMs || (s.targetMin * 60000);
+    const remaining = s.paused ? s.remainingMs : Math.max(0, s.endsAt - Date.now());
+    const elapsedMin = Math.max(0, (total - remaining) / 60000);
+
+    if (elapsedMin >= 0.2) {
+      state.sessions.push({
+        taskId: s.taskId,
+        minutes: Math.round(elapsedMin * 10) / 10,
+        at: Date.now()
+      });
+    }
+
+    state.session = null;
+    Sound.stop();
+
+    if (natural) {
+      Sound.chime();
+      toast('Focus block complete 🎉 Log it as done.');
+    }
+
+    closeFocus();
+    if (!options.silent) commit(); else save();
+  }
+
+  function togglePause() {
+    const s = state.session;
+    if (!s) return;
+    if (s.paused) {
+      s.endsAt = Date.now() + s.remainingMs;
+      s.paused = false;
+    } else {
+      s.remainingMs = Math.max(0, s.endsAt - Date.now());
+      s.paused = true;
+    }
+    save();
+    $('#focusPause').textContent = s.paused ? 'Resume' : 'Pause';
+    $('#focusPhase').textContent = s.paused ? 'Paused' : 'Focus';
+    paintTimer();
+  }
+
+  function markSoundButtons() {
+    const active = state.session ? (state.settings.sound || 'rain') : 'off';
+    $$('#soundRow .sound-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.sound === active);
+    });
+    $('#volSlider').value = Math.round((state.settings.volume ?? 0.35) * 100);
+  }
+
+  /* ---------- focus modal controls ---------- */
+  $('#focusClose').addEventListener('click', closeFocus);
+  $('#focusPause').addEventListener('click', togglePause);
+  $('#focusStop').addEventListener('click', () => finishSession(false));
+  $('#focusDone').addEventListener('click', () => {
+    const s = state.session;
+    if (!s) return;
+    const taskId = s.taskId;
+    finishSession(false, { silent: true });
+    const task = state.tasks.find(t => t.id === taskId);
+    if (task) {
+      task.status = 'done';
+      task.completedAt = Date.now();
+    }
+    commit();
+    toast('Task completed ✅');
+  });
+
+  $('#soundRow').addEventListener('click', e => {
+    const btn = e.target.closest('.sound-btn');
+    if (!btn) return;
+    const kind = btn.dataset.sound;
+    state.settings.sound = kind === 'off' ? state.settings.sound : kind;
+    save();
+    if (kind === 'off') Sound.stop();
+    else Sound.play(kind);
+    $$('#soundRow .sound-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+
+  $('#volSlider').addEventListener('input', e => {
+    const v = Number(e.target.value) / 100;
+    state.settings.volume = v;
+    Sound.setVolume(v);
+    save();
+  });
+
+  $('#miniFocus').addEventListener('click', openFocus);
+
+  /* ============================================================
+     9. RESET
+     ============================================================ */
+  $('#resetBtn').addEventListener('click', () => {
+    if (!confirm('Delete all tasks, sessions and settings? This cannot be undone.')) return;
+    state = defaults();
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    Sound.stop();
+    setFormDefaults();
+    previewCompression();
+    render();
+    toast('All data cleared.');
+  });
+
+  /* ============================================================
+     10. MAIN LOOP — 1 second live ticks
+     ============================================================ */
+  function loop() {
+    const now = Date.now();
+
+    updateClock(now);
+    updateCountdowns(now);
+
+    const s = state.session;
+    if (s && !s.paused) {
+      const remaining = s.endsAt - now;
+      if (remaining <= 0) {
+        finishSession(true);
+      } else {
+        paintTimer();
+      }
+    }
+
+    // Self-correcting 1s tick aligned to the wall clock
+    setTimeout(loop, 1000 - (now % 1000) + 15);
+  }
+
+  /* ============================================================
+     11. BOOT
+     ============================================================ */
+  setFormDefaults();
+  updateClock(Date.now());
+  previewCompression();
+  markSoundButtons();
+  render();
+  loop();
+
+})();
+</script>
+
+<!-- ============================================================
+     PYTHON — all core business logic (Pyodide / PyScript)
+     ============================================================ -->
+<script type="py">
+# ============================================================
+#  MOMENTUM · Python Analytics & Parkinson's Law Engine
+#  Runs entirely in the browser via Pyodide.
+#  Exposed to JS through window.pyBridge
+# ============================================================
+
+import json
+from js import window
+
+PRIORITY_WEIGHT = {
+    "low": 0.18,
+    "medium": 0.45,
+    "high": 0.72,
+    "critical": 1.0,
+}
+
+
+# ------------------------------------------------------------
+#  Small numeric helpers
+# ------------------------------------------------------------
+def _num(value, default=0.0):
+    try:
+        f = float(value)
+        if f != f:          # NaN guard
+            return default
+        return f
+    except Exception:
+        return default
+
+
+def _clamp(value, low, high):
+    if value < low:
+        return low
+    if value > high:
+        return high
+    return value
+
+
+# ------------------------------------------------------------
+#  PARKINSON'S LAW ENGINE
+#  Work expands to fill the time available -> compress the window.
+#  The tighter the deadline, the gentler the compression
+#  (so the target stays physically achievable).
+# ------------------------------------------------------------
+def compression_factor(minutes, hours_left):
+    if hours_left <= 0:
+        return 0.55                      # already overdue: compress hard
+    ratio = hours_left / max(minutes / 60.0, 0.1)
+    if ratio < 1.15:
+        return 0.92                      # barely enough time
+    if ratio < 2.0:
+        return 0.85
+    if ratio < 6.0:
+        return 0.78
+    if ratio < 18.0:
+        return 0.74
+    return 0.70                          # plenty of slack -> maximum squeeze
+
+
+def parkinson_window(minutes, hours_left):
+    """Return (target_minutes, potential_minutes_saved, factor)."""
+    m = max(1.0, _num(minutes, 25.0))
+    factor = compression_factor(m, hours_left)
+    target = round(m * factor)
+    if target < 5:
+        target = 5.0
+    if target > m:
+        target = m
+    saved = max(0.0, m - target)
+    return float(target), float(saved), round(factor, 2)
+
+
+# ------------------------------------------------------------
+#  MAIN ANALYTICS
+# ------------------------------------------------------------
+def analyze(payload_json):
+    try:
+        p = json.loads(payload_json)
+    except Exception:
+        p = {}
+
+    now = _num(p.get("now"), 0.0)
+    day_start = _num(p.get("dayStart"), 0.0)
+    day_end = _num(p.get("dayEnd"), 0.0)
+    tasks = p.get("tasks") or []
+    sessions = p.get("sessions") or []
+    recent = p.get("recentDays") or []
+
+    # ---- aggregate focus sessions ----
+    focus_by_task = {}
+    focus_today = 0.0
+    for s in sessions:
+        minutes = _num(s.get("minutes"))
+        tid = s.get("taskId")
+        focus_by_task[tid] = focus_by_task.get(tid, 0.0) + minutes
+        at = _num(s.get("at"))
+        if day_start <= at < day_end:
+            focus_today += minutes
+
+    # ---- per-task evaluation ----
+    rows = []
+    on_time = 0
+    late = 0
+    done = 0
+    missed = 0
+    overdue = 0
+    active = 0
+    snoozed_total = 0.0
+    saved_hours = 0.0
+
+    for t in tasks:
+        tid = t.get("id")
+        minutes = max(1.0, _num(t.get("minutes"), 25.0))
+        deadline = _num(t.get("deadline"), now)
+        status = t.get("status") or "active"
+        priority = t.get("priority") or "medium"
+
+        hours_left = (deadline - now) / 3600000.0
+        target, potential_saved, factor = parkinson_window(minutes, hours_left)
+
+        focused = focus_by_task.get(tid, 0.0)
+        snoozed = _num(t.get("snoozedMinutes"))
+        snoozed_total += snoozed
+
+        if status == "done":
+            done += 1
+            completed_at = _num(t.get("completedAt"), deadline)
+            if completed_at <= deadline + 60000:
+                on_time += 1
+            else:
+                late += 1
+            # Realised Parkinson savings = strict window - actually focused time
+            if focused > 0:
+                saved_hours += max(0.0, minutes - focused) / 60.0
+        elif status == "missed":
+            missed += 1
+        else:
+            active += 1
+            if deadline < now:
+                overdue += 1
+
+        # ---- urgency score ----
+        if status != "active":
+            score = -1.0
+        else:
+            proximity = _clamp(1.0 - max(0.0, hours_left) / 24.0, 0.0, 1.0)
+            risk = _clamp((minutes / 60.0) / max(0.25, hours_left), 0.0, 1.0)
+            weight = PRIORITY_WEIGHT.get(priority, 0.45)
+            score = 100.0 * (0.40 * weight + 0.40 * proximity + 0.20 * risk)
+            if deadline < now:
+                score += 40.0
+
+        # ---- human label ----
+        if status == "done":
+            label = "Completed"
+        elif status == "missed":
+            label = "Missed"
+        elif deadline < now:
+            label = "Overdue"
+        elif hours_left * 60.0 < minutes:
+            label = "At risk"
+        elif hours_left < 6.0:
+            label = "Due soon"
+        else:
+            label = "On track"
+
+        rows.append({
+            "id": tid,
+            "title": t.get("title") or "Untitled",
+            "minutes": minutes,
+            "target": target,
+            "savedPotential": potential_saved,
+            "compressionFactor": factor,
+            "deadline": deadline,
+            "priority": priority,
+            "status": status,
+            "focusedMin": round(focused, 1),
+            "snoozedMin": round(snoozed, 1),
+            "hoursLeft": round(hours_left, 3),
+            "score": round(score, 1),
+            "label": label,
+        })
+
+    # active tasks first (by urgency), then everything else by deadline
+    rows.sort(key=lambda r: (
+        0 if r["status"] == "active" else 1,
+        -r["score"],
+        r["deadline"],
+    ))
+
+    total = len(rows)
+
+    # ---- procrastination index ----
+    snooze_pressure = 0.0
+    if (focus_today + snoozed_total) > 0:
+        snooze_pressure = _clamp(snoozed_total / (focus_today + snoozed_total + 1.0), 0.0, 1.0)
+
+    completion_rate = (done / total) if total else 1.0
+    fail_rate = ((missed + overdue) / total) if total else 0.0
+
+    index = 100.0 * (
+        0.45 * fail_rate
+        + 0.35 * snooze_pressure
+        + 0.20 * (1.0 - completion_rate)
+    )
+    index = _clamp(index, 0.0, 100.0)
+    progress = 100.0 - index
+
+    if index < 25.0:
+        zone, zone_key = "Focused Zone", "green"
+    elif index < 55.0:
+        zone, zone_key = "Momentum Building", "amber"
+    else:
+        zone, zone_key = "Procrastination Drift", "red"
+
+    # ---- daily streak (30-day rolling window supplied by JS) ----
+    streak = 0
+    i = len(recent) - 1
+    if i >= 0 and _num(recent[i].get("completed")) == 0:
+        i -= 1                      # today still has a chance
+    while i >= 0 and _num(recent[i].get("completed")) > 0:
+        streak += 1
+        i -= 1
+
+    hours_left_today = max(0.0, (day_end - now) / 3600000.0)
+
+    # ---- actionable insights ----
+    insights = []
+
+    if overdue > 0:
+        top = next((r for r in rows if r["label"] == "Overdue"), rows[0])
+        insights.append(
+            "%d task%s past deadline. Start \"%s\" for just %d minutes — a micro-block breaks the freeze."
+            % (overdue, "" if overdue == 1 else "s", top["title"], int(top["target"]))
+        )
+
+    if snoozed_total >= 10:
+        insights.append(
+            "You have snoozed %d minutes in total. Next time, cut the task by 25%% instead of delaying it."
+            % int(snoozed_total)
+        )
+
+    if focus_today == 0 and active > 0:
+        insights.append(
+            "No focus sessions logged today. One 20-minute block flips the entire day — pick the top task now."
+        )
+
+    if streak >= 2:
+        insights.append("🔥 %d-day streak running. Protect it with a single on-time completion today." % streak)
+
+    if index >= 55.0:
+        insights.append(
+            "Procrastination drift detected. Use the 10-minute starter rule: commit to the timer, not the task."
+        )
+    elif index < 25.0 and done > 0:
+        insights.append("You are in the Focused Zone. Keep the compression factor tight and ride the momentum.")
+
+    if hours_left_today < 3.0 and active > 0:
+        insights.append(
+            "Under 3 hours left today. Execute the highest-urgency task first — the engine has it sorted at the top."
+        )
+
+    if not insights:
+        insights.append("Add a task with a hard deadline and the Parkinson engine will build your compressed plan.")
+
+    return json.dumps({
+        "ok": True,
+        "metrics": {
+            "onTime": int(on_time),
+            "late": int(late),
+            "done": int(done),
+            "missed": int(missed),
+            "overdue": int(overdue),
+            "active": int(active),
+            "total": int(total),
+            "focusedToday": round(focus_today, 1),
+            "savedHours": round(saved_hours, 2),
+            "streak": int(streak),
+            "snoozed": round(snoozed_total, 1),
+            "index": round(index, 1),
+            "progress": round(progress, 1),
+            "zone": zone,
+            "zoneKey": zone_key,
+            "hoursLeftToday": round(hours_left_today, 2),
+            "completionRate": round(completion_rate, 3),
+            "snoozePressure": round(snooze_pressure, 3),
+        },
+        "tasks": rows,
+        "insights": insights[:4],
+    })
+
+
+# ------------------------------------------------------------
+#  Live compression preview for the task form
+# ------------------------------------------------------------
+def preview(payload_json):
+    try:
+        p = json.loads(payload_json)
+    except Exception:
+        p = {}
+    minutes = _num(p.get("minutes"), 25.0)
+    deadline = _num(p.get("deadline"), 0.0)
+    now = _num(p.get("now"), 0.0)
+    hours_left = ((deadline - now) / 3600000.0) if deadline else 24.0
+    target, saved, factor = parkinson_window(minutes, hours_left)
+    return json.dumps({
+        "target": target,
+        "saved": saved,
+        "factor": factor,
+        "hoursLeft": round(hours_left, 2),
+    })
+
+
+# ------------------------------------------------------------
+#  Bridge to JavaScript
+# ------------------------------------------------------------
+window.pyBridge.analyze = analyze
+window.pyBridge.preview = preview
+window.pyBridge.parkinson = parkinson_window
+window.__pyReady()
+</script>
+
+</body>
+</html>
